@@ -47,3 +47,53 @@ export function trackWhatsAppClick() {
 export function setMetaConsent(granted: boolean) {
   window.fbq?.("consent", granted ? "grant" : "revoke");
 }
+
+type Evento = {
+  nombre: string;
+  personalizado?: boolean;
+  datos?: Record<string, unknown>;
+  /** El mismo ID servirá para deduplicar con Conversions API. */
+  eventID: string;
+  /** Clave para no repetir el evento: en esta pestaña o, si es permanente, en este navegador. */
+  unaVez?: { clave: string; permanente?: boolean };
+};
+
+let consentimiento: "unset" | "accepted" | "rejected" = "unset";
+let pendientes: Evento[] = [];
+const enviados = new Set<string>();
+
+function enviar(evento: Evento) {
+  const { unaVez } = evento;
+  if (unaVez) {
+    if (enviados.has(unaVez.clave)) return;
+    enviados.add(unaVez.clave);
+    try {
+      const almacen = unaVez.permanente ? window.localStorage : window.sessionStorage;
+      if (almacen.getItem(unaVez.clave)) return;
+      almacen.setItem(unaVez.clave, "1");
+    } catch {
+      // Sin almacenamiento, `enviados` evita repetirlo hasta que se recargue.
+    }
+  }
+  window.fbq?.(
+    evento.personalizado ? "trackCustom" : "track",
+    evento.nombre,
+    evento.datos ?? {},
+    { eventID: evento.eventID },
+  );
+}
+
+/** Envía el evento si hay permiso, lo guarda si aún no se decide y lo descarta si se rechazó. */
+export function trackEvento(evento: Evento) {
+  if (consentimiento === "accepted") enviar(evento);
+  else if (consentimiento === "unset") pendientes.push(evento);
+}
+
+/** La llama el aviso de cookies, después de PageView, cada vez que cambia la elección. */
+export function aplicarConsentimiento(eleccion: typeof consentimiento) {
+  consentimiento = eleccion;
+  if (eleccion === "unset") return;
+  const cola = pendientes;
+  pendientes = [];
+  if (eleccion === "accepted") cola.forEach(enviar);
+}

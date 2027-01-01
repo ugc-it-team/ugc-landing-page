@@ -1,5 +1,6 @@
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
+import { RUTAS_EMBUDO } from "./src/lib/embudo/rutas";
 
 const nextConfig: NextConfig = {
   // El contenedor corre `node server.js` detrás de nginx; standalone recorta node_modules
@@ -35,6 +36,14 @@ const nextConfig: NextConfig = {
       afterFiles: [],
       fallback: [],
     };
+  },
+
+  // El embudo de anuncios no debe aparecer en buscadores.
+  async headers() {
+    return RUTAS_EMBUDO.map((ruta) => ({
+      source: `${ruta}{/}?`,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }));
   },
 
   // El sitio anterior capturaba el typo con un <meta http-equiv="refresh">.

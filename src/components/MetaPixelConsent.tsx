@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { esRutaEmbudo } from "@/lib/embudo/rutas";
 import {
+  aplicarConsentimiento,
   ensureMetaPixel,
   setMetaConsent,
   trackPageView,
@@ -35,7 +37,7 @@ function subscribeToChoice(notify: () => void) {
 
 export function MetaPixelConsent() {
   const pathname = usePathname();
-  const choice = useSyncExternalStore(subscribeToChoice, readChoice, () => "loading");
+  const choice = useSyncExternalStore<Choice>(subscribeToChoice, readChoice, () => "loading");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const lastTrackedPath = useRef<string | null>(null);
 
@@ -43,6 +45,7 @@ export function MetaPixelConsent() {
     if (choice === "loading") return;
     if (choice !== "accepted") {
       setMetaConsent(false);
+      aplicarConsentimiento(choice);
       lastTrackedPath.current = null;
       return;
     }
@@ -50,9 +53,11 @@ export function MetaPixelConsent() {
     if (!pathname) return;
     ensureMetaPixel();
     setMetaConsent(true);
-    if (lastTrackedPath.current === pathname) return;
-    trackPageView();
-    lastTrackedPath.current = pathname;
+    if (lastTrackedPath.current !== pathname) {
+      trackPageView();
+      lastTrackedPath.current = pathname;
+    }
+    aplicarConsentimiento(choice);
   }, [choice, pathname]);
 
   useEffect(() => {
@@ -93,7 +98,12 @@ export function MetaPixelConsent() {
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="fixed bottom-4 left-4 z-[90] rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-semibold text-ink shadow-lg hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:bottom-6 sm:left-6"
+          className={`rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
+            // En el embudo va al final de la página: fijo taparía el botón principal.
+            esRutaEmbudo(pathname)
+              ? "mx-auto mb-28 block min-h-11 md:mb-8"
+              : "fixed bottom-4 left-4 z-[90] shadow-lg sm:bottom-6 sm:left-6"
+          }`}
         >
           Configurar cookies
         </button>
