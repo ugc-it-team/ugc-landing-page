@@ -70,20 +70,6 @@ export function Agenda({ nombre, email, notas, onReserva, ref }: Props) {
     const destino = contenedor.current;
     if (!destino) return;
     let vigente = true;
-    const espacio = `embudo${++instancias}`;
-    const cal = cargarCal(() => vigente && setFallo(true));
-    cal("init", espacio, { origin: "https://cal.com" });
-    const api = cal.ns[espacio];
-    api("inline", {
-      elementOrSelector: destino,
-      calLink: EVENTO,
-      config: { layout: "month_view", theme: "light", name: nombre, email, notes: notas },
-    });
-    api("ui", {
-      layout: "month_view",
-      theme: "light",
-      cssVarsPerTheme: { light: { "cal-brand": "#5D2978" }, dark: { "cal-brand": "#B78ACD" } },
-    });
     const alReservar = (evento: unknown) => {
       // Cal.com avisa con las dos versiones del evento: solo cuenta la primera.
       const reserva = vigente ? leerReserva(evento, Date.now()) : null;
@@ -91,10 +77,28 @@ export function Agenda({ nombre, email, notas, onReserva, ref }: Props) {
       vigente = false;
       avisar.current(reserva);
     };
-    api("on", { action: "bookingSuccessfulV2", callback: alReservar });
-    api("on", { action: "bookingSuccessful", callback: alReservar });
+    // En diferido: si el componente se desmonta enseguida, no queda un calendario de más.
+    const inicio = setTimeout(() => {
+      const espacio = `embudo${++instancias}`;
+      const cal = cargarCal(() => vigente && setFallo(true));
+      cal("init", espacio, { origin: "https://cal.com" });
+      const api = cal.ns[espacio];
+      api("inline", {
+        elementOrSelector: destino,
+        calLink: EVENTO,
+        config: { layout: "month_view", theme: "light", name: nombre, email, notes: notas },
+      });
+      api("ui", {
+        layout: "month_view",
+        theme: "light",
+        cssVarsPerTheme: { light: { "cal-brand": "#5D2978" }, dark: { "cal-brand": "#B78ACD" } },
+      });
+      api("on", { action: "bookingSuccessfulV2", callback: alReservar });
+      api("on", { action: "bookingSuccessful", callback: alReservar });
+    });
     return () => {
       vigente = false;
+      clearTimeout(inicio);
       destino.replaceChildren();
     };
   }, [nombre, email, notas]);

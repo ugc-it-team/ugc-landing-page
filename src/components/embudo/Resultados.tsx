@@ -42,19 +42,21 @@ function Contenido({ sesion }: { sesion: Sesion }) {
 
   // El botón fijo aparece al pasar los resultados y se oculta con el calendario a la vista.
   useEffect(() => {
-    if (tipo !== "calificado" || !resultados.current || !agenda.current) return;
-    let pasoResultados = false;
-    let veAgenda = false;
-    const observador = new IntersectionObserver((entradas) => {
-      for (const e of entradas) {
-        if (e.target === agenda.current) veAgenda = e.isIntersecting || e.boundingClientRect.top < 0;
-        else pasoResultados = e.boundingClientRect.bottom < window.innerHeight;
-      }
-      setDockVisible(pasoResultados && !veAgenda);
-    }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
-    observador.observe(resultados.current);
-    observador.observe(agenda.current);
-    return () => observador.disconnect();
+    if (tipo !== "calificado") return;
+    const actualizar = () => {
+      const r1 = resultados.current?.getBoundingClientRect();
+      const r2 = agenda.current?.getBoundingClientRect();
+      if (!r1 || !r2) return;
+      const alto = window.innerHeight;
+      setDockVisible(r1.bottom < alto && !(r2.top < alto && r2.bottom > 0));
+    };
+    actualizar();
+    window.addEventListener("scroll", actualizar, { passive: true });
+    window.addEventListener("resize", actualizar);
+    return () => {
+      window.removeEventListener("scroll", actualizar);
+      window.removeEventListener("resize", actualizar);
+    };
   }, [tipo]);
 
   useEffect(() => {

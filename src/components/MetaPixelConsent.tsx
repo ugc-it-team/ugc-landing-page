@@ -115,8 +115,8 @@ export function MetaPixelConsent() {
         >
           <h2 className="font-display text-lg font-bold">Cookies publicitarias</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Si aceptas, usamos el píxel de Meta para medir visitas y clics hacia WhatsApp desde
-            esta web, y evaluar nuestras campañas. Puedes cambiar tu elección aquí cuando quieras. {" "}
+            Si aceptas, usamos el píxel de Meta para medir visitas, clics hacia WhatsApp y el uso
+            de nuestra calculadora, y evaluar nuestras campañas. Puedes cambiar tu elección aquí cuando quieras. {" "}
             <Link className="font-semibold text-brand-700 underline" href="/legal/privacy-policy/#section-8-cookies">
               Política de privacidad
             </Link>

@@ -29,6 +29,10 @@ export function ensureMetaPixel() {
   window.fbq = window._fbq = fbq;
   fbq("init", PIXEL_ID);
 
+  // En desarrollo los eventos se quedan en `window.fbq.queue`: las pruebas no deben
+  // llegar a la cuenta real, que los usa para optimizar los anuncios.
+  if (process.env.NODE_ENV !== "production") return;
+
   const script = document.createElement("script");
   script.async = true;
   script.src = "https://connect.facebook.net/en_US/fbevents.js";

@@ -39,6 +39,7 @@
   h2,
   h3 {
     font-family: var(--display);
+    font-weight: 700;
     margin: 0;
     text-wrap: balance;
     letter-spacing: -0.02em;
@@ -277,6 +278,7 @@
     letter-spacing: 0;
     color: var(--b300);
     margin-top: 6px;
+    line-height: 1.35;
   }
 
   /* ---------- Campos ---------- */
@@ -1411,6 +1413,7 @@
     letter-spacing: 0.06em;
   }
   .ask label {
+    font-weight: 700;
     display: block;
     font-family: var(--display);
     font-size: 20px;

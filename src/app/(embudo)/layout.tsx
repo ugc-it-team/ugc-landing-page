@@ -17,18 +17,20 @@ export default async function EmbudoLayout({ children }: { children: React.React
   if (!embudoActivo()) notFound();
 
   return (
-    <div className="embudo page">
-      <div className="glow g1" aria-hidden="true" />
-      <div className="glow g2" aria-hidden="true" />
-      <main id="contenido" className="wrap">
-        {children}
-      </main>
-      <footer className="foot">
-        © {new Date().getFullYear()} UGConnect ·{" "}
-        <a href={siteConfig.legal.privacy} target="_blank" rel="noopener">
-          Política de privacidad
-        </a>
-      </footer>
+    <div className="embudo">
+      <div className="page">
+        <div className="glow g1" aria-hidden="true" />
+        <div className="glow g2" aria-hidden="true" />
+        <main id="contenido" className="wrap">
+          {children}
+        </main>
+        <footer className="foot">
+          © {new Date().getFullYear()} UGConnect ·{" "}
+          <a href={siteConfig.legal.privacy} target="_blank" rel="noopener">
+            Política de privacidad
+          </a>
+        </footer>
+      </div>
     </div>
   );
 }
