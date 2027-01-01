@@ -1,0 +1,106 @@
+{
+  "titulo": "¿Sabías que…?",
+  "preguntas": {
+    "inversion": {
+      "campo": "inversion",
+      "variantes": [
+        {
+          "id": "inversion-baja",
+          "regla": "Inversión menor a S/ 750",
+          "hasta": 750,
+          "texto": "En Meta, el video es la palanca que más mueve tus resultados: el algoritmo decide a quién mostrar tu anuncio según el contenido. Conviene probar videos antes de subir presupuesto."
+        },
+        {
+          "id": "inversion-media",
+          "regla": "Inversión de S/ 750 a S/ 4,999",
+          "desde": 750,
+          "hasta": 5000,
+          "texto": "Con {inversion} al mes, tu contenido pesa más que la segmentación: Meta encuentra a tus compradores a partir del video. Un mejor video rinde más con el mismo presupuesto."
+        },
+        {
+          "id": "inversion-alta",
+          "regla": "Inversión de S/ 5,000 o más",
+          "desde": 5000,
+          "logo": "/embudo/logos/bloom.png",
+          "texto": "<b>Bloom</b>, la marca de bebidas energizantes valorizada en US$ 500 millones, invierte el <b>85% de su presupuesto</b> solo en creadores de contenido."
+        }
+      ]
+    },
+    "roas": {
+      "campo": "roas",
+      "variantes": [
+        {
+          "id": "roas-bajo",
+          "regla": "ROAS menor a 2x",
+          "hasta": 2,
+          "texto": "Vendes {ventasPor100} por cada S/ 100 en anuncios. Muchas veces no falla el público: falta el video ganador. Probar más contenidos distintos sube tus chances de encontrarlo."
+        },
+        {
+          "id": "roas-bueno",
+          "regla": "ROAS de 2x o más",
+          "desde": 2,
+          "texto": "Vendes {ventasPor100} por cada S/ 100: ya tienes algo que funciona. El reto es escalar sin que se agote, probando nuevas versiones de lo que vende con distintos creadores."
+        }
+      ]
+    },
+    "ticket": {
+      "campo": "ticket",
+      "variantes": [
+        {
+          "id": "ticket-impulso",
+          "regla": "Ticket menor a S/ 150",
+          "hasta": 150,
+          "texto": "Con un ticket de {ticket}, se suele comprar por impulso: funcionan videos cortos que muestran el producto en uso desde el inicio y dan una razón para comprar hoy."
+        },
+        {
+          "id": "ticket-considerado",
+          "regla": "Ticket de S/ 150 o más",
+          "desde": 150,
+          "texto": "Con un ticket de {ticket}, la gente compara antes de comprar: funcionan testimonios, reseñas honestas y videos que responden dudas. La confianza vende más que el descuento."
+        }
+      ]
+    },
+    "margen": {
+      "campo": "holgura",
+      "variantes": [
+        {
+          "id": "margen-holgura",
+          "regla": "ROAS ≥ ROAS para escalar (1.15 ÷ margen)",
+          "desde": 0,
+          "texto": "Con un margen de {margen}, cada sol en Meta debe traer {equilibrio} en ventas para no perder. Tu ROAS de {roas} lo supera: hay espacio para invertir en más contenido."
+        },
+        {
+          "id": "margen-ajustado",
+          "regla": "ROAS < ROAS para escalar (1.15 ÷ margen)",
+          "hasta": 0,
+          "texto": "Con un margen de {margen}, necesitas un ROAS de {roasEscalar} para escalar sin perder plata. Hoy estás en {roas}: primero toca encontrar videos que vendan más."
+        }
+      ]
+    },
+    "contenidos": {
+      "campo": "videos",
+      "variantes": [
+        {
+          "id": "contenidos-pocos",
+          "regla": "0 a 5 contenidos al mes",
+          "hasta": 6,
+          "texto": "Un anuncio se cansa cuando tu público lo ve muchas veces y deja de vender. Con {videos} al mes, cuando uno se agota no siempre hay un reemplazo listo."
+        },
+        {
+          "id": "contenidos-volumen",
+          "regla": "6 a 19 contenidos al mes",
+          "desde": 6,
+          "hasta": 20,
+          "texto": "Pocos videos suelen concentrar la mayoría de las ventas, y no sabes cuáles hasta probarlos. Con {videos} al mes, más creadores te dan más ideas distintas para probar."
+        },
+        {
+          "id": "contenidos-escala",
+          "regla": "20 contenidos o más al mes",
+          "desde": 20,
+          "logo": "/embudo/logos/gruns.png",
+          "texto": "<b>Gruns</b>, la marca de suplementos en gomitas, pasó de testear <b>30 a 500 creativos al mes</b>, en simultáneo. A más volumen de pruebas, antes aparecen los ganadores."
+        }
+      ]
+    }
+  }
+}
