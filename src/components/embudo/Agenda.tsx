@@ -15,8 +15,10 @@ declare global {
   }
 }
 
+const alFallarCarga = new Set<() => void>();
+
 /** Cargador oficial de Cal.com: crea una cola que su script vacía al llegar. */
-function cargarCal(alFallar: () => void): CalGlobal {
+function cargarCal(): CalGlobal {
   if (window.Cal) return window.Cal;
   const encolar = (api: Api, args: unknown[]) => void (api.q ??= []).push(args);
   const cal = ((...args: unknown[]) => {
@@ -41,7 +43,7 @@ function cargarCal(alFallar: () => void): CalGlobal {
   script.onerror = () => {
     window.Cal = undefined; // permite reintentar al volver a la pantalla
     script.remove();
-    alFallar();
+    alFallarCarga.forEach((avisarFallo) => avisarFallo());
   };
   document.head.appendChild(script);
   return cal;
@@ -77,10 +79,12 @@ export function Agenda({ nombre, email, notas, onReserva, ref }: Props) {
       vigente = false;
       avisar.current(reserva);
     };
+    const avisarFallo = () => setFallo(true);
+    alFallarCarga.add(avisarFallo);
     // En diferido: si el componente se desmonta enseguida, no queda un calendario de más.
     const inicio = setTimeout(() => {
       const espacio = `embudo${++instancias}`;
-      const cal = cargarCal(() => vigente && setFallo(true));
+      const cal = cargarCal();
       cal("init", espacio, { origin: "https://cal.com" });
       const api = cal.ns[espacio];
       api("inline", {
@@ -98,20 +102,22 @@ export function Agenda({ nombre, email, notas, onReserva, ref }: Props) {
     });
     return () => {
       vigente = false;
+      alFallarCarga.delete(avisarFallo);
       clearTimeout(inicio);
       destino.replaceChildren();
     };
   }, [nombre, email, notas]);
 
   return (
-    <div ref={ref} id="agenda" role="region" aria-label="Calendario para agendar">
+    <div ref={ref} id="agenda" tabIndex={-1} role="region" aria-label="Calendario para agendar">
       {fallo && (
         <p className="alert cal-aviso" role="alert">
           <span>
             No pudimos cargar el calendario.{" "}
             <a href={`https://cal.com/${EVENTO}`} target="_blank" rel="noopener">
               Ábrelo en Cal.com
-            </a>
+            </a>{" "}
+            y te llegará la confirmación por correo.
           </span>
         </p>
       )}

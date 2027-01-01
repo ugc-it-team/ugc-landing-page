@@ -90,6 +90,7 @@ export function MetaPixelConsent() {
 
   if (choice === "loading") return null;
 
+  const enEmbudo = esRutaEmbudo(pathname);
   const showPanel = choice === "unset" || settingsOpen;
 
   return (
@@ -100,7 +101,7 @@ export function MetaPixelConsent() {
           onClick={() => setSettingsOpen(true)}
           className={`rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
             // En el embudo va al final de la página: fijo taparía el botón principal.
-            esRutaEmbudo(pathname)
+            enEmbudo
               ? "mx-auto mb-28 block min-h-11 md:mb-8"
               : "fixed bottom-4 left-4 z-[90] shadow-lg sm:bottom-6 sm:left-6"
           }`}
@@ -108,32 +109,36 @@ export function MetaPixelConsent() {
           Configurar cookies
         </button>
       )}
+      {/* Deja espacio para llegar con scroll a lo que tapa el aviso. */}
+      {showPanel && enEmbudo && <div className="aviso-cookies-espacio h-72" aria-hidden="true" />}
       {showPanel && (
         <section
           aria-label="Preferencias de cookies publicitarias"
-          className="fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-2xl rounded-2xl border border-ink/10 bg-white p-5 text-ink shadow-2xl sm:bottom-6 sm:p-6"
+          className={`fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-2xl rounded-2xl border border-ink/10 bg-white text-ink shadow-2xl sm:bottom-6 sm:p-6 ${enEmbudo ? "p-4" : "p-5"}`}
         >
           <h2 className="font-display text-lg font-bold">Cookies publicitarias</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Si aceptas, usamos el píxel de Meta para medir visitas, clics hacia WhatsApp y el uso
-            de nuestra calculadora, y evaluar nuestras campañas. Puedes cambiar tu elección aquí cuando quieras. {" "}
+          <p className={`mt-2 text-muted ${enEmbudo ? "text-xs leading-normal" : "text-sm leading-relaxed"}`}>
+            {enEmbudo
+              ? "Si aceptas, usamos el píxel de Meta para medir visitas, clics hacia WhatsApp y el uso de nuestra calculadora, y evaluar nuestras campañas."
+              : "Si aceptas, usamos el píxel de Meta para medir visitas y clics hacia WhatsApp desde esta web, y evaluar nuestras campañas."}{" "}
+            Puedes cambiar tu elección aquí cuando quieras. {" "}
             <Link className="font-semibold text-brand-700 underline" href="/legal/privacy-policy/#section-8-cookies">
               Política de privacidad
             </Link>
             .
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className={`flex flex-wrap gap-3 ${enEmbudo ? "mt-3" : "mt-5"}`}>
             <button
               type="button"
               onClick={() => saveChoice("accepted")}
-              className="rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className="min-h-11 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
             >
               Aceptar
             </button>
             <button
               type="button"
               onClick={() => saveChoice("rejected")}
-              className="rounded-full border border-ink/20 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className="min-h-11 rounded-full border border-ink/20 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
             >
               Rechazar
             </button>

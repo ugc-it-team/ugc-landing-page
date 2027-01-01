@@ -4,6 +4,9 @@
  * PENDIENTE: conectar Google Sheets y Zoho cuando UGConnect entregue los accesos.
  * Mientras tanto, en producción falla a propósito: es preferible mostrar un error a
  * decirle a la persona que recibimos sus datos y perderlos.
+ *
+ * Al conectarlo: no repetir un `leadId` ya recibido, escribir en Sheets con
+ * `valueInputOption: RAW` (un nombre puede empezar con «=») y limitar las peticiones por IP.
  */
 export async function entregar(tipo: "lead" | "producto", datos: object): Promise<void> {
   if (process.env.NODE_ENV === "production") {

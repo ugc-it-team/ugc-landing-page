@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { elegirFunFact, type FunFacts } from "./fun-facts.ts";
-import { clasificar, erroresContacto, leerEnvio, leerOrigen } from "./lead.ts";
+import { clasificar, erroresContacto, leerEnvio, leerOrigen, leerRespuestas, numeroWhatsapp } from "./lead.ts";
 import { fechaLima, leerReserva, paseVigente } from "./reserva.ts";
 
 const facts: FunFacts = JSON.parse(
@@ -10,7 +10,7 @@ const facts: FunFacts = JSON.parse(
 );
 const numeros = { inversion: 3000, roas: 2.5, ticket: 80, margen: 60, videos: 4 };
 const contacto = { nombre: "Lucía", email: "lucia@mimarca.com", pais: "51", whatsapp: "987 654 321", acepta: true };
-const envio = { respuestas: { ...numeros, canal: "ecommerce", rol: "dueno", cuando: "este-mes" }, contacto, origen: { utm_source: "meta", otro: "x" } };
+const envio = { respuestas: { ...numeros, canal: "ecommerce", rol: "dueno", cuando: "este-mes" }, contacto, origen: { utm_source: "meta", otro: "x" }, leadId: "7be1aa1d-92db-4c85-9f64-513aaa302f5e" };
 
 test("clasifica según las reglas y sus límites", () => {
   const base = { canal: "ecommerce", cuando: "este-mes" } as const;
@@ -33,6 +33,31 @@ test("valida los datos de contacto", () => {
   assert.match(erroresContacto({ ...contacto, pais: "56", whatsapp: "123456" }).whatsapp ?? "", /incompleto/);
 });
 
+test("rechaza emails mal formados y números con letras", () => {
+  for (const email of ["ana@marca..com", "ana@-marca.com", "ana..b@marca.com", "a,b@marca.com", "ana@marca.c"]) {
+    assert.ok(erroresContacto({ ...contacto, email }).email, email);
+  }
+  for (const email of ["ana.b+1@sub.marca.com.pe", "ana@peñaflor.pe"]) {
+    assert.equal(erroresContacto({ ...contacto, email }).email, undefined, email);
+  }
+  assert.ok(erroresContacto({ ...contacto, whatsapp: "abc987654321" }).whatsapp);
+  assert.ok(erroresContacto({ ...contacto, pais: "56", whatsapp: "abc1234567xyz" }).whatsapp);
+});
+
+test("quita el prefijo del país del WhatsApp", () => {
+  assert.equal(numeroWhatsapp("51", "+51 987 654 321"), "987654321");
+  assert.equal(numeroWhatsapp("51", "51987654321"), "987654321");
+  assert.equal(numeroWhatsapp("56", "+56 (9) 1234-5678"), "912345678");
+  assert.equal(numeroWhatsapp("56", "+51 987654321"), null);
+  assert.equal(leerEnvio({ ...envio, contacto: { ...contacto, whatsapp: "+51 987-654-321" } })?.contacto.whatsapp, "987654321");
+});
+
+test("descarta lo guardado con otra forma", () => {
+  assert.deepEqual(leerRespuestas({ inversion: 500, roas: "2", canal: "x", rol: "dueno" }), { inversion: 500, rol: "dueno" });
+  assert.deepEqual(leerRespuestas(null), {});
+  assert.equal(leerEnvio({ respuestas: envio.respuestas, contacto: {} }), null);
+});
+
 test("el servidor acepta un envío válido y rechaza los manipulados", () => {
   assert.deepEqual(leerEnvio(envio)?.origen, { utm_source: "meta" });
   const con = (r: object) => leerEnvio({ ...envio, respuestas: { ...envio.respuestas, ...r } });
@@ -45,6 +70,8 @@ test("el servidor acepta un envío válido y rechaza los manipulados", () => {
   assert.equal(leerEnvio({ ...envio, contacto: { ...contacto, acepta: "true" } }), null);
   assert.equal(leerEnvio({ ...envio, contacto: { ...contacto, nombre: "a".repeat(101) } }), null);
   assert.equal(leerEnvio({ ...envio, contacto: { ...contacto, pais: "999" } }), null);
+  assert.equal(leerEnvio({ ...envio, contacto: { ...contacto, nombre: "Ana\nBcc: x" } }), null);
+  assert.equal(leerEnvio({ ...envio, leadId: "=1" }), null);
 });
 
 test("solo guarda los parámetros de origen conocidos", () => {

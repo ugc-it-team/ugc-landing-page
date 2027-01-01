@@ -16,6 +16,11 @@ test("interpreta los números como los escribe la gente", () => {
   assert.equal(interpretar(margen, "99"), 95);
   assert.equal(interpretar(margen, "abc"), null);
   assert.equal(interpretar(margen, ""), null);
+  for (const malo of ["-5", "12abc", "1e9"]) assert.equal(interpretar(inversion, malo), null, malo);
+  for (const malo of ["3 500", "1,000,000"]) assert.equal(interpretar(roas, malo), null, malo);
+  assert.equal(interpretar(inversion, "3 500"), 3500);
+  assert.equal(interpretar(roas, "2.5x"), 2.5);
+  assert.equal(interpretar(margen, "60 %"), 60);
 });
 
 test("valida la respuesta opcional del producto", () => {

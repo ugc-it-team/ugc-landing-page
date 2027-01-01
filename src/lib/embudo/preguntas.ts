@@ -51,10 +51,12 @@ export const formatear = (p: Pregunta, v: number) => (p.decimales ? v.toFixed(1)
 
 /** Interpreta lo escrito en la casilla. Devuelve null si no hay un número. */
 export function interpretar(p: Pregunta, texto: string): number | null {
-  const limpio = texto.replace(/[^\d.,]/g, "");
+  const limpio = texto.trim().replace(/^S\/\s*/i, "").replace(/\s*[x%]$/i, "");
+  // «-5», «12abc» o «1,000,000» de ROAS no se adivinan: se conserva el valor anterior.
+  if (!(p.decimales ? /^\d*[.,]?\d*$/ : /^[\d.,\s]*$/).test(limpio)) return null;
   const normal = p.decimales
     ? limpio.replace(",", ".") // 2,5 es 2.5
-    : limpio.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", "."); // 3,500 y 3.500 son 3500
+    : limpio.replace(/\s/g, "").replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", "."); // 3,500 y 3.500 son 3500
   const v = normal ? Number.parseFloat(normal) : Number.NaN;
   if (!Number.isFinite(v)) return null;
   const [min, max] = LIMITES[p.campo];

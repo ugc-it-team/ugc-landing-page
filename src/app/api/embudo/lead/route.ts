@@ -10,12 +10,10 @@ export async function POST(request: Request) {
 
   // El tipo se decide aquí: el navegador podría enviar cualquier cosa.
   const tipo = clasificar(envio.respuestas);
-  const leadId = crypto.randomUUID();
   try {
     await entregar("lead", {
       ...envio,
       tipo,
-      leadId,
       codigo: codigoCalculo(envio.respuestas),
       fecha: new Date().toISOString(),
     });
@@ -23,5 +21,5 @@ export async function POST(request: Request) {
     console.error(error instanceof Error ? error.message : "Embudo: falló la entrega del lead");
     return Response.json({ error: "no-entregado" }, { status: 503 });
   }
-  return Response.json({ tipo, leadId });
+  return Response.json({ tipo, leadId: envio.leadId });
 }

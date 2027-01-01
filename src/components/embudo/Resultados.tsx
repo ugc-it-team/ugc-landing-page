@@ -60,7 +60,9 @@ function Contenido({ sesion }: { sesion: Sesion }) {
   }, [tipo]);
 
   useEffect(() => {
-    if (agendaAbierta) agenda.current?.scrollIntoView({ block: "start" });
+    if (!agendaAbierta) return;
+    agenda.current?.focus({ preventScroll: true });
+    agenda.current?.scrollIntoView({ block: "start" });
   }, [agendaAbierta]);
 
   const notas = [

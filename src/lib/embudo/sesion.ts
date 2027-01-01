@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import type { Contacto, Origen, Respuestas, TipoLead } from "./lead.ts";
+import {
+  clasificar, leerEnvio, leerRespuestas, type Contacto, type Origen, type Respuestas, type TipoLead,
+} from "./lead.ts";
 import type { Reserva } from "./reserva.ts";
 
 /** Lo que el embudo recuerda entre pantallas, solo en esta pestaña. */
@@ -12,7 +14,12 @@ export type Sesion = {
   leadId: string;
 };
 
-const CLAVES = { sesion: "ugc_embudo_v1", reserva: "ugc_embudo_reserva", origen: "ugc_embudo_origen" };
+const CLAVES = {
+  sesion: "ugc_embudo_v1",
+  borrador: "ugc_embudo_borrador",
+  reserva: "ugc_embudo_reserva",
+  origen: "ugc_embudo_origen",
+};
 type Nombre = keyof typeof CLAVES;
 
 /** Respaldo por si el navegador bloquea sessionStorage: dura mientras no se recargue. */
@@ -57,14 +64,33 @@ function useGuardado(nombre: Nombre): unknown {
   return useMemo(() => (json === undefined ? undefined : parsear(json)), [json]);
 }
 
-export const useSesion = () => useGuardado("sesion") as Sesion | null | undefined;
+/** Lo guardado puede venir de otra versión del embudo: si no es válido, es como si no hubiera nada. */
+export function useSesion(): Sesion | null | undefined {
+  const guardada = useGuardado("sesion");
+  return useMemo(() => {
+    if (guardada === undefined) return undefined;
+    const envio = leerEnvio(guardada);
+    if (!envio) return null;
+    const { respuestas, contacto, leadId } = envio;
+    return { respuestas, contacto, leadId, tipo: clasificar(respuestas) };
+  }, [guardada]);
+}
 export const guardarSesion = (sesion: Sesion) => guardar("sesion", sesion);
+
+/** Respuestas del cuestionario en curso, para no perderlas al recargar. Sin datos de contacto. */
+export function useBorrador(): Partial<Respuestas> {
+  const guardado = useGuardado("borrador");
+  return useMemo(() => leerRespuestas(guardado), [guardado]);
+}
+export const cambiarBorrador = (cambio: Partial<Respuestas>) =>
+  guardar("borrador", { ...leerRespuestas(parsear(leer("borrador"))), ...cambio });
+export const vaciarBorrador = () => guardar("borrador", {});
 
 export const guardarReserva = (reserva: Reserva) => guardar("reserva", reserva);
 export const useReserva = () => useGuardado("reserva");
 
 /** Conserva el origen del primer clic aunque la persona navegue o recargue. */
 export const guardarOrigen = (origen: Origen) => {
-  if (Object.keys(origen).length > 0) guardar("origen", origen);
+  if (Object.keys(origen).length > 0 && !leer("origen")) guardar("origen", origen);
 };
 export const leerOrigenGuardado = () => (parsear(leer("origen")) ?? {}) as Origen;

@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { leerOrigen, type Contacto, type Respuestas } from "@/lib/embudo/lead";
 import { INICIALES, PREGUNTAS } from "@/lib/embudo/preguntas";
 import {
-  guardarOrigen, guardarSesion, leerOrigenGuardado, useSesion, type Sesion,
+  cambiarBorrador, guardarOrigen, guardarSesion, leerOrigenGuardado, useBorrador, useSesion,
+  vaciarBorrador, type Sesion,
 } from "@/lib/embudo/sesion";
 import { trackEvento } from "@/lib/meta-pixel";
 import { FormularioContacto } from "./FormularioContacto";
@@ -50,14 +51,18 @@ const OPCIONES = [
 const PASOS = ["bienvenida", ...PREGUNTAS.map((p) => p.id), "canal", "rol", "cuando", "datos", "calculando"];
 const TOTAL = 9;
 const ESPERA_MS = 2000;
+const LIMITE_MS = 15_000;
+/** Un doble toque en «Siguiente» no debe elegir la opción que aparece debajo. */
+const PAUSA_OPCIONES_MS = 400;
 
 const CONTACTO_VACIO: Contacto = { nombre: "", email: "", pais: "51", whatsapp: "", acepta: false };
 
-async function enviarLead(respuestas: Respuestas, contacto: Contacto) {
+async function enviarLead(respuestas: Respuestas, contacto: Contacto, leadId: string) {
   const respuesta = await fetch("/api/embudo/lead", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ respuestas, contacto, origen: leerOrigenGuardado() }),
+    body: JSON.stringify({ respuestas, contacto, origen: leerOrigenGuardado(), leadId }),
+    signal: AbortSignal.timeout(LIMITE_MS),
   });
   if (!respuesta.ok) throw new Error(`lead: ${respuesta.status}`);
   return (await respuesta.json()) as Pick<Sesion, "tipo" | "leadId">;
@@ -67,29 +72,38 @@ export function Calculadora({ editar }: { editar: boolean }) {
   const router = useRouter();
   const sesion = useSesion();
   const [paso, setPaso] = useState(editar ? 1 : 0);
-  const [cambios, setCambios] = useState<Partial<Respuestas>>({});
+  const borrador = useBorrador();
   const [contactoEditado, setContacto] = useState<Contacto | null>(null);
   const [fallo, setFallo] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const primeraVez = useRef(true);
   const avance = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Si ya calculó en esta pestaña, parte de lo que respondió.
-  const respuestas = { ...INICIALES, ...sesion?.respuestas, ...cambios };
+  const montado = useRef(false);
+  const inicioPaso = useRef(0);
+  const leadId = useRef<string>(undefined);
+
+  // Si ya respondió en esta pestaña, parte de eso.
+  const respuestas = { ...INICIALES, ...sesion?.respuestas, ...borrador };
   const contacto = contactoEditado ?? sesion?.contacto ?? CONTACTO_VACIO;
   const actual = PASOS[paso];
 
   useEffect(() => {
+    montado.current = true;
     guardarOrigen(leerOrigen(new URLSearchParams(window.location.search)));
     trackEvento({
       nombre: "ViewContent",
       eventID: `view-${crypto.randomUUID()}`,
       unaVez: { clave: "ugc_evento_view" },
     });
-    return () => clearTimeout(avance.current);
+    return () => {
+      montado.current = false;
+      clearTimeout(avance.current);
+    };
   }, []);
 
   useEffect(() => {
+    inicioPaso.current = performance.now();
     if (primeraVez.current) {
       primeraVez.current = false;
       return;
@@ -109,9 +123,10 @@ export function Calculadora({ editar }: { editar: boolean }) {
     const completas: Respuestas = { ...respuestas, canal, rol, cuando };
     setFallo(false);
     irA(PASOS.indexOf("calculando"));
+    leadId.current ??= crypto.randomUUID(); // el mismo al reintentar
     try {
       const [lead] = await Promise.all([
-        enviarLead(completas, contacto),
+        enviarLead(completas, contacto, leadId.current),
         new Promise((listo) => setTimeout(listo, ESPERA_MS)),
       ]);
       // Una sola vez por pestaña: recalcular no es un lead nuevo.
@@ -128,6 +143,9 @@ export function Calculadora({ editar }: { editar: boolean }) {
           unaVez: { clave: "ugc_evento_lead_calificado" },
         });
       }
+      // Si salió de la pantalla durante la espera, no le cambiamos lo que está viendo.
+      if (!montado.current) return;
+      vaciarBorrador();
       guardarSesion({ respuestas: completas, contacto, ...lead });
       router.push("/resultados");
     } catch {
@@ -228,7 +246,7 @@ export function Calculadora({ editar }: { editar: boolean }) {
           key={numerica.id}
           pregunta={numerica}
           numeros={respuestas}
-          onCambio={(valor) => setCambios((c) => ({ ...c, [numerica.campo]: valor }))}
+          onCambio={(valor) => cambiarBorrador({ [numerica.campo]: valor })}
           onSiguiente={() => irA(paso + 1)}
         />
       )}
@@ -242,7 +260,8 @@ export function Calculadora({ editar }: { editar: boolean }) {
               className="opt"
               aria-pressed={respuestas[opciones.id] === valor}
               onClick={() => {
-                setCambios((c) => ({ ...c, [opciones.id]: valor }));
+                if (performance.now() - inicioPaso.current < PAUSA_OPCIONES_MS) return;
+                cambiarBorrador({ [opciones.id]: valor });
                 clearTimeout(avance.current);
                 avance.current = setTimeout(() => setPaso(paso + 1), 250);
               }}

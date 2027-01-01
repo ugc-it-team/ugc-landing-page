@@ -53,22 +53,35 @@ export type Contacto = {
 export type CampoContacto = "nombre" | "email" | "whatsapp" | "acepta";
 export const CAMPOS_CONTACTO: readonly CampoContacto[] = ["nombre", "email", "whatsapp", "acepta"];
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE =
+  /^[^\s@.,;:<>()"]+(?:\.[^\s@.,;:<>()"]+)*@(?:[\p{L}\d](?:[\p{L}\d-]*[\p{L}\d])?\.)+\p{L}{2,}$/u;
+
+/** Solo los dígitos, sin el prefijo del país si la persona lo escribió. null si hay otra cosa. */
+export function numeroWhatsapp(pais: string, escrito: string): string | null {
+  const limpio = escrito.trim();
+  if (!/^\+?[\d\s().-]*$/.test(limpio)) return null;
+  const digitos = limpio.replace(/\D/g, "");
+  if (limpio.startsWith("+")) return digitos.startsWith(pais) ? digitos.slice(pais.length) : null;
+  // En Perú el prefijo se reconoce también sin «+»: un celular tiene 9 dígitos.
+  return pais === "51" && /^51\d{9}$/.test(digitos) ? digitos.slice(2) : digitos;
+}
 
 export function erroresContacto(c: Contacto): Partial<Record<CampoContacto, string>> {
   const e: Partial<Record<CampoContacto, string>> = {};
   const email = c.email.trim();
-  const numero = c.whatsapp.replace(/\D/g, "");
+  const numero = numeroWhatsapp(c.pais, c.whatsapp);
   if (c.nombre.trim().length < 2) e.nombre = "Escribe tu nombre.";
   if (!email) e.email = "Escribe tu email.";
   else if (!EMAIL_RE.test(email)) {
     e.email = "Revisa tu email: parece incompleto (ej. nombre@tumarca.com).";
   }
-  if (!numero) e.whatsapp = "Escribe tu número de WhatsApp.";
+  if (numero === "") e.whatsapp = "Escribe tu número de WhatsApp.";
   else if (c.pais === "51") {
-    if (!/^9\d{8}$/.test(numero)) {
+    if (!numero || !/^9\d{8}$/.test(numero)) {
       e.whatsapp = "Ingresa un celular de Perú: 9 dígitos que empiezan con 9.";
     }
+  } else if (!numero) {
+    e.whatsapp = "Revisa tu número: usa solo dígitos y el código del país elegido.";
   } else if (numero.length < 7 || numero.length > 15) {
     e.whatsapp = "Revisa tu número: parece incompleto.";
   }
@@ -91,7 +104,13 @@ export function leerOrigen(params: URLSearchParams): Origen {
 }
 
 export type Respuestas = Numeros & { canal: Canal; rol: Rol; cuando: Plazo };
-export type EnvioLead = { respuestas: Respuestas; contacto: Contacto; origen: Origen };
+export type EnvioLead = {
+  respuestas: Respuestas;
+  contacto: Contacto;
+  origen: Origen;
+  /** Lo crea el navegador y lo repite al reintentar, para reconocer un envío duplicado. */
+  leadId: string;
+};
 
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -100,7 +119,8 @@ const numero = (v: unknown, min: number, max: number) =>
 const clave = <T extends object>(v: unknown, opciones: T) =>
   typeof v === "string" && Object.hasOwn(opciones, v) ? (v as keyof T) : null;
 const texto = (v: unknown, max: number) =>
-  typeof v === "string" && v.length <= max ? v.trim() : null;
+  typeof v === "string" && v.length <= max && !/\p{Cc}/u.test(v) ? v.trim() : null;
+const UUID_RE = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** Límites amplios: solo descartan valores imposibles, no corrigen respuestas. */
 export const LIMITES = {
@@ -111,33 +131,41 @@ export const LIMITES = {
   videos: [0, 100_000],
 } as const;
 
+/** Conserva solo las respuestas válidas. */
+export function leerRespuestas(v: unknown): Partial<Respuestas> {
+  if (!esObjeto(v)) return {};
+  const r: Partial<Respuestas> = {};
+  for (const campo of ["inversion", "roas", "ticket", "margen", "videos"] as const) {
+    const [min, max] = LIMITES[campo];
+    const n = numero(v[campo], min, max);
+    if (n !== null) r[campo] = n;
+  }
+  const canal = clave(v.canal, CANALES);
+  const rol = clave(v.rol, ROLES);
+  const cuando = clave(v.cuando, PLAZOS);
+  return { ...r, ...(canal && { canal }), ...(rol && { rol }), ...(cuando && { cuando }) };
+}
+
 /** Valida el cuerpo recibido por el servidor. Devuelve null si algo no es válido. */
 export function leerEnvio(cuerpo: unknown): EnvioLead | null {
   if (!esObjeto(cuerpo) || !esObjeto(cuerpo.respuestas) || !esObjeto(cuerpo.contacto)) return null;
-  const r = cuerpo.respuestas;
+  const { inversion, roas, ticket, margen, videos, canal, rol, cuando } = leerRespuestas(cuerpo.respuestas);
   const c = cuerpo.contacto;
-
-  const inversion = numero(r.inversion, ...LIMITES.inversion);
-  const roas = numero(r.roas, ...LIMITES.roas);
-  const ticket = numero(r.ticket, ...LIMITES.ticket);
-  const margen = numero(r.margen, ...LIMITES.margen);
-  const videos = numero(r.videos, ...LIMITES.videos);
-  const canal = clave(r.canal, CANALES);
-  const rol = clave(r.rol, ROLES);
-  const cuando = clave(r.cuando, PLAZOS);
   const nombre = texto(c.nombre, 100);
   const email = texto(c.email, 254);
   const whatsapp = texto(c.whatsapp, 40);
   const pais = PAISES.find(([codigo]) => codigo === c.pais)?.[0];
   if (
-    inversion === null || roas === null || ticket === null || margen === null || videos === null ||
-    !canal || !rol || !cuando || nombre === null || email === null || whatsapp === null || !pais
+    inversion === undefined || roas === undefined || ticket === undefined || margen === undefined ||
+    videos === undefined || !canal || !rol || !cuando || nombre === null || email === null ||
+    whatsapp === null || !pais || typeof cuerpo.leadId !== "string" || !UUID_RE.test(cuerpo.leadId)
   ) {
     return null;
   }
 
   const contacto = { nombre, email, whatsapp, pais, acepta: c.acepta === true };
   if (Object.keys(erroresContacto(contacto)).length > 0) return null;
+  contacto.whatsapp = numeroWhatsapp(pais, whatsapp) ?? "";
 
   const origen: Origen = {};
   if (esObjeto(cuerpo.origen)) {
@@ -146,5 +174,10 @@ export function leerEnvio(cuerpo: unknown): EnvioLead | null {
       if (v) origen[k] = v;
     }
   }
-  return { respuestas: { inversion, roas, ticket, margen, videos, canal, rol, cuando }, contacto, origen };
+  return {
+    respuestas: { inversion, roas, ticket, margen, videos, canal, rol, cuando },
+    contacto,
+    origen,
+    leadId: cuerpo.leadId,
+  };
 }
